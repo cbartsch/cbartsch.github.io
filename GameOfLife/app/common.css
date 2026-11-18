@@ -1,0 +1,53 @@
+/* Styles shared by the HTML pages of WASM apps (see configure_wasm_app() in cmake/CbUtilsWasm.cmake, which copies
+   this file next to the page): the page around the app and the loading screen of WasmUtils.startApp() (wasm_utils.js)
+   with the elements #loader (with an h1 title), #status, #reload and #screen */
+
+/* cover the entire viewport without scroll bars, dark background avoids a white flash */
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #ddd;
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+#screen {
+  width: 100%;
+  height: 100%;
+}
+
+#loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+#loader h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: normal;
+}
+
+#status {
+  font-size: 14px;
+  color: #888;
+  text-align: center;
+  padding: 0 16px;
+}
+
+/* shown with the reason when the app failed, exited or lost its graphics (see WasmUtils.startApp()) */
+#reload {
+  margin-top: 8px;
+  padding: 10px 28px;
+  font-size: 16px;
+  color: #ddd;
+  background: #222;
+  border: 1px solid #555;
+  border-radius: 8px;
+}
