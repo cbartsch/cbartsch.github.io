@@ -1,0 +1,82 @@
+/* Styles shared by the HTML pages of WASM apps (see configure_wasm_app() in cmake/CbUtilsWasm.cmake, which copies
+   this file next to the page): the page around the app and the loading screen of WasmUtils.startApp() (wasm_utils.js)
+   with the elements #loader (with an h1 title), #status, #reload and #screen */
+
+/* cover the entire viewport without scroll bars, dark background avoids a white flash */
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #ddd;
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+/* its own stacking context: the z-index of Qt's windows (e.g. 3) only counts inside of it, so #loader stays above */
+#screen {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  z-index: 0;
+}
+
+/* above the app, which can draw below it until it is ready (see waitForAppReady of WasmUtils.startApp()) */
+#loader {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+#loader h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: normal;
+}
+
+#status {
+  font-size: 14px;
+  color: #888;
+  text-align: center;
+  padding: 0 16px;
+}
+
+/* shown with the reason when the app failed, exited or lost its graphics (see WasmUtils.startApp()) */
+#reload {
+  margin-top: 8px;
+  padding: 10px 28px;
+  font-size: 16px;
+  color: #ddd;
+  background: #222;
+  border: 1px solid #555;
+  border-radius: 8px;
+}
+
+/* optional spinner in #loader: a rotating ring, animated by the browser's compositor (transform only), so it keeps
+   turning while the app blocks the page (e.g. compiling shaders) */
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #444;
+  border-top-color: #ddd;
+  border-radius: 50%;
+  will-change: transform;
+  animation: spinner-turn 0.8s linear infinite;
+}
+
+/* nothing is loading anymore when the app failed (see WasmUtils.startApp()) */
+#loader.failed .spinner {
+  display: none;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
