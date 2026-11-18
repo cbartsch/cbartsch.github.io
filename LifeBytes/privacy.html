@@ -1,0 +1,111 @@
+<!doctype html>
+<!-- privacy policy of the game for the app stores, deployed next to the WebAssembly page (PAGE_FILES) -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LifeBytes - Privacy Policy</title>
+  <link rel="icon" href="favicon.ico">
+  <style>
+    body {
+      max-width: 42em;
+      margin: 0 auto;
+      padding: 2em 1.25em;
+      font-family: system-ui, sans-serif;
+      line-height: 1.55;
+      color: #e8e8e8;
+      background: #121212;
+    }
+    h1 { font-size: 1.6em; margin-bottom: 0.2em; }
+    h2 { font-size: 1.15em; margin-top: 1.8em; }
+    a { color: #7cc4ff; }
+    .date { color: #9a9a9a; }
+  </style>
+</head>
+<body>
+  <h1>Privacy Policy</h1>
+  <p class="date">LifeBytes &middot; effective December 18, 2026</p>
+
+  <p>
+    LifeBytes is a game that works without an account. It does not ask for your name, email address, contacts,
+    location or any other personal information, and it contains no advertising. The only data that leaves your
+    device is sent to Google Firebase, for usage statistics and for the online highscores described below.
+  </p>
+
+  <h2>Usage statistics</h2>
+  <p>
+    The game counts a few events per day in the Firebase Realtime Database: app starts (with the platform and app
+    version), rounds started, how rounds ended, and their points and play time in ranges (e.g. "100&ndash;249
+    points"). In the web version, the counts also name the operating system and browser (e.g. "Android Firefox 133").
+    Each event only adds 1 to a shared counter: no id is sent, nothing is stored on your device for it, and the
+    counts cannot be connected to you or to each other. We use them only to understand how the game is played and to
+    improve it.
+  </p>
+
+  <h2>Highscores and replays (Firebase Realtime Database)</h2>
+  <p>
+    On the first start, the game creates an anonymous user id (Firebase Authentication) and keeps it on your device.
+    When you reach a new highscore, the score, the date and a replay of the round are stored under this id.
+    A replay contains the moves of the round, the app version, the operating system and, in the web version, the
+    browser name. Highscores and their replays are public: other players can see and watch them. If you share a
+    replay, it is stored under a random link that anyone with the link can open. The anonymous id is not connected
+    to your name or any other account.
+  </p>
+
+  <h2>Data on your device</h2>
+  <p>
+    Your own highscore, its replay and your settings are stored on your device only. Uninstalling the app (or
+    clearing the site data in your browser) removes them.
+  </p>
+
+  <h2>Sharing, security and retention</h2>
+  <p>
+    We do not sell or share your data with anyone besides Google as the provider of Firebase. All data is sent
+    encrypted over HTTPS. Usage statistics are kept as daily totals;
+    highscores and shared replays are kept as long as the game's leaderboards exist. Google processes the data
+    as described in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and the
+    <a href="https://firebase.google.com/support/privacy">Firebase privacy information</a>.
+  </p>
+  <p>
+    The database is located in the EU (Belgium). Google may also process data in the USA (e.g. for the anonymous
+    sign-in); such transfers are covered by the EU-U.S. Data Privacy Framework, under which Google is certified, and by
+    the EU Standard Contractual Clauses.
+  </p>
+
+  <h2>Legal bases</h2>
+  <p>
+    The online highscores and shared replays are processed to provide the features you use in the game
+    (Art. 6(1)(b) GDPR). The usage statistics and the technical data that reaches Google with every request (such as
+    the IP address) are processed on the basis of our legitimate interest in running the game securely and improving
+    it (Art. 6(1)(f) GDPR). The statistics contain no identifier, so nothing is stored on your device for them.
+  </p>
+
+  <h2>Your rights</h2>
+  <p>
+    Under the GDPR, you have the right to access the data stored about you, to have it corrected or deleted, to
+    restrict its processing, to receive it in a portable format and to object to processing based on our legitimate
+    interest (Art. 15&ndash;21 GDPR). To use these rights, contact us (see below); for your highscore entry, name its
+    score, mode and day, so we can find it (the anonymous id is not connected to you). You also have the right to
+    lodge a complaint with a supervisory authority, in Austria the
+    <a href="https://www.dsb.gv.at">Datenschutzbeh&ouml;rde</a> (Barichgasse 40&ndash;42, 1030 Vienna).
+  </p>
+
+  <h2>Children</h2>
+  <p>
+    The game does not knowingly collect personal information from anyone, including children.
+  </p>
+
+  <h2>Controller and contact</h2>
+  <p>
+    Responsible for the processing of data (controller under the GDPR):<br>
+    Christian Bartsch<br>
+    Mittelgasse 8<br>
+    4040 Linz, Austria
+  </p>
+  <p>
+    For questions about this policy or to use your rights (e.g. to request the deletion of stored data), contact us at
+    <a href="mailto:android.impossibru@gmail.com">android.impossibru@gmail.com</a>.
+    If this policy changes, the new version is published on this page with a new date.
+  </p>
+</body>
+</html>
