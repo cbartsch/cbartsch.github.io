@@ -1,4 +1,4 @@
-// Helpers for the HTML pages of WASM apps (see configure_wasm_app() in cmake/CbUtilsWasm.cmake, which copies this
+// Helpers for the HTML pages of WASM apps (see cb_configure_wasm_app() in cmake/CbUtilsWasm.cmake, which copies this
 // file next to the page), all in the global object WasmUtils:
 //   WasmUtils.initGoogleAnalytics(measurementId)  Google Analytics with logScreen(name) and
 //                                                 logEvent(name, parameters) for the app

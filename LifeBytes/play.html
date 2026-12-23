@@ -1,0 +1,147 @@
+<!doctype html>
+<!--
+  HTML page for the WebAssembly build, configured by cb_configure_wasm_app() (lib/cmake/CbUtilsWasm.cmake)
+  LifeBytes: name of the executable (.js / .wasm files)
+  LifeBytes: name of the game (game/CMakeLists.txt)
+  LifeGame_entry: Emscripten module factory created by Qt (EXPORT_NAME)
+  46554665: size of the .wasm file in bytes, for the loading progress (0 = unknown)
+  PAGE_HEAD: the part of the head shared with the landing page (page_head.html.in)
+
+  deployed as index.html, or as play.html behind the landing page (landing.html.in, CMake option GAME_LANDING_PAGE)
+
+  URL parameters (see lib/wasm/wasm_utils.js):
+  ?webgldebug  log details of failing WebGL draw calls (active shaders, vertex attributes)
+  ?nowebglfix  disable the workaround for vertex attributes without buffer (to test the bug)
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+
+  <!-- adds the COOP/COEP headers required for threads (SharedArrayBuffer) via a service worker,
+       for hosts that do not allow custom headers (e.g. GitHub Pages) - must be the first script,
+       reloads the page once on the first visit, does nothing if the server already sends the headers
+       (only added for the multithreaded build with the CMake option WASM_COI_SERVICEWORKER) -->
+  
+
+  <!-- 1:1 mapping between CSS pixels and Qt device independent pixels on mobile devices -->
+  <meta name="viewport" content="width=device-width, height=device-height, user-scalable=0">
+
+  <!-- the part of the head that the game page (index.html.in) and the landing page (landing.html.in) share, inserted as
+       PAGE_HEAD (game/CMakeLists.txt) -->
+  <title>LifeBytes</title>
+  <link rel="icon" href="favicon.ico">
+
+  <!-- preview of shared links (Discord, WhatsApp, X, ...): their crawlers run no JavaScript and need absolute URLs,
+       the same for shared replay links (GitHub Pages serves the same file for every query) -->
+  <meta name="description"
+        content="Steer through Conway's Game of Life: eat what calmed down, dodge what still lives. Daily boards.">
+  <meta property="og:type" content="website">
+  <!-- no site name: Discord shows it as a gray line above the title, which is the same name
+  <meta property="og:site_name" content="LifeBytes"> -->
+  <meta property="og:title" content="LifeBytes">
+  <meta property="og:description"
+        content="Steer through Conway's Game of Life: eat what calmed down, dodge what still lives. Daily boards.">
+  <meta property="og:url" content="https://cbartsch.github.io/LifeBytes/">
+  <meta property="og:image" content="https://cbartsch.github.io/LifeBytes/icon.png">
+  <meta property="og:image:width" content="384">
+  <meta property="og:image:height" content="384">
+  <meta property="og:image:alt" content="LifeBytes icon">
+  <meta name="twitter:card" content="summary">
+
+  <!-- the color of the browser toolbar on phones and of the bar beside the preview in Discord: the page background -->
+  <meta name="theme-color" content="#000000">
+
+  <!-- shared styles of the WASM pages (copied by cb_configure_wasm_app() from lib/wasm/common.css) -->
+  <link rel="stylesheet" href="common.css">
+
+  <style>
+    /* the board shows the game on the loading screen and the landing page, the name stays in the page (e.g. to show it
+       again later) */
+    #loader h1 {
+      display: none;
+    }
+
+    /* a board without the player, half transparent behind the spinner and the status (below them in the stacking
+       context of #loader, above its background): repeats without seams, as the board wraps around its edges
+       (8 px per cell, scaled without smoothing on high-resolution screens, so the cells stay sharp)
+       --board: chosen by the script below */
+    #loader::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--board) center repeat;
+      image-rendering: pixelated;
+      opacity: 0.5;
+    }
+  </style>
+
+  <!-- the board: of a random game mode, the same on both pages (before the page is drawn: only its image loads) -->
+  <script>
+    const boards = ["background_daily.png", "background_endless.png"]
+    let board = boards[Math.floor(Math.random() * boards.length)]
+    try {
+      board = sessionStorage.board ??= board
+    }
+    catch {
+      // the browser blocks the storage, e.g. in an iframe of a web portal: any board
+    }
+    document.documentElement.style.setProperty("--board", `url("${board}")`)
+  </script>
+
+  <!-- only the game: the player steers by holding a finger down -->
+  <style>
+    /* touch input only goes to the app: holding a finger down to steer is a long press for the browser, which would
+       otherwise start its own handling (text selection, context menu, callout / magnifier on iOS, tap highlight)
+       (all elements, also the ones Qt creates inside of #screen, e.g. a hidden input field for keyboard input) */
+    * {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* readable on the bright cells of the board */
+    #status {
+      color: #ddd;
+      text-shadow: 0 0 4px #000, 0 0 8px #000;
+    }
+  </style>
+
+  <!-- shared helpers of the WASM pages (copied by cb_configure_wasm_app() from lib/wasm/wasm_utils.js) -->
+  <script src="wasm_utils.js"></script>
+</head>
+
+<body>
+  <div id="loader">
+    <h1>LifeBytes</h1>
+    <div class="spinner"></div>
+    <div id="status">Loading...</div>
+    <button id="reload" hidden>Reload</button>
+    <noscript>JavaScript is disabled. Please enable JavaScript to use this application.</noscript>
+  </div>
+  <div id="screen"></div>
+
+  <script>
+    // WebGL fixes (and debugging), see the URL parameters at the top of the file
+    WasmUtils.applyWebGLWorkarounds()
+
+    // the player steers by holding a finger down: no long press menu or gestures of the browser
+    WasmUtils.disableBrowserTouchHandling()
+
+    // after the scripts below are loaded (the entry function is defined by LifeBytes.js)
+    window.addEventListener("load", () => WasmUtils.startApp({
+      entryFunction: window["LifeGame_entry"],
+      wasmUrl: "LifeBytes.wasm",
+      wasmSize: 46554665,
+      waitForAppReady: true, // until the game drew its first frames (see Main.qml)
+    }))
+  </script>
+  <script src="LifeBytes.js"></script>
+  <script src="qtloader.js"></script>
+  <!-- copied by felgo_configure_executable(), used for the WebChannel to Felgo (see felgoInitialized in
+       wasm_utils.js) -->
+  <script src="qwebchannel.js"></script>
+</body>
+</html>

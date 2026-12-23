@@ -1,28 +1,45 @@
 <!doctype html>
 <!--
-  HTML page for the WebAssembly build, configured by configure_wasm_app() (lib/cmake/CbUtilsWasm.cmake)
-  LifeBytes: name of the executable (.js / .wasm files)
-  LifeBytes: name of the game (game/CMakeLists.txt)
-  LifeGame_entry: Emscripten module factory created by Qt (EXPORT_NAME)
-  46148131: size of the .wasm file in bytes, for the loading progress (0 = unknown)
+  Landing page of the web version (CMake option GAME_LANDING_PAGE), deployed as index.html, the game (index.html.in) as
+  play.html: phones choose between the browser and the native game, other devices go to the game right away
+  (not when they come back to this page)
+  two pages, so the back button leads from the game to this page
 
-  URL parameters (see lib/wasm/wasm_utils.js):
-  ?webgldebug  log details of failing WebGL draw calls (active shaders, vertex attributes)
-  ?nowebglfix  disable the workaround for vertex attributes without buffer (to test the bug)
+  configured by cb_configure_wasm_app() (lib/cmake/CbUtilsWasm.cmake):
+  PAGE_HEAD: the part of the head shared with the game page (page_head.html.in)
+  APP_PAGE: the page of the game
+  LANDING_PAGE_APP_STORE_URL, LANDING_PAGE_GOOGLE_PLAY_URL: the store pages (game/CMakeLists.txt), empty: coming soon
+
+  URL parameters (all others go to the game, e.g. the id of a shared replay):
+  ?landing     show this page also on desktop, to test it (with Google Play, ?landing=ios with the App Store)
 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <!-- adds the COOP/COEP headers required for threads (SharedArrayBuffer) via a service worker,
-       for hosts that do not allow custom headers (e.g. GitHub Pages) - must be the first script,
-       reloads the page once on the first visit, does nothing if the server already sends the headers
-       (only added for the multithreaded build with the CMake option WASM_COI_SERVICEWORKER) -->
-  
+  <!-- before the page is drawn: devices without a native game go on to the game -->
+  <script>
+    const parameters = new URLSearchParams(window.location.search)
+    const testStore = parameters.get("landing") // null without ?landing
+    parameters.delete("landing")
+    const query = parameters.toString()
+    const gameUrl = "play.html" + (query ? "?" + query : "")
 
-  <!-- 1:1 mapping between CSS pixels and Qt device independent pixels on mobile devices -->
-  <meta name="viewport" content="width=device-width, height=device-height, user-scalable=0">
+    const isAndroid = /Android/i.test(navigator.userAgent)
+    // iPadOS Safari reports itself as a Mac, but with touch points
+    const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
+                  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+                  || testStore === "ios"
+    // back from the game (e.g. "Desktop site" was turned on there): stay here, or back would never get past the game
+    const isBack = performance.getEntriesByType("navigation")[0]?.type === "back_forward"
+    if(!isIos && !isAndroid && testStore === null && !isBack) {
+      window.location.replace(gameUrl) // without a history entry: back leaves the site
+    }
+  </script>
 
+  <!-- the part of the head that the game page (index.html.in) and the landing page (landing.html.in) share, inserted as
+       PAGE_HEAD (game/CMakeLists.txt) -->
   <title>LifeBytes</title>
   <link rel="icon" href="favicon.ico">
 
@@ -46,82 +63,127 @@
   <!-- the color of the browser toolbar on phones and of the bar beside the preview in Discord: the page background -->
   <meta name="theme-color" content="#000000">
 
-  <!-- shared styles of the WASM pages (copied by configure_wasm_app() from lib/wasm/common.css) -->
+  <!-- shared styles of the WASM pages (copied by cb_configure_wasm_app() from lib/wasm/common.css) -->
   <link rel="stylesheet" href="common.css">
 
-  <!-- only the game: the player steers by holding a finger down, the loading screen shows its icon large -->
   <style>
-    /* touch input only goes to the app: holding a finger down to steer is a long press for the browser, which would
-       otherwise start its own handling (text selection, context menu, callout / magnifier on iOS, tap highlight)
-       (all elements, also the ones Qt creates inside of #screen, e.g. a hidden input field for keyboard input) */
-    * {
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    /* the icon shows the game on the loading screen, the name stays in the page (e.g. to show it again later) */
+    /* the board shows the game on the loading screen and the landing page, the name stays in the page (e.g. to show it
+       again later) */
     #loader h1 {
       display: none;
     }
 
-    /* large, square and half transparent, centered behind the spinner and the status (below them in the stacking
-       context of #loader, above its background), at most its own size (384 px) so it stays sharp */
-    #loader .icon {
+    /* a board without the player, half transparent behind the spinner and the status (below them in the stacking
+       context of #loader, above its background): repeats without seams, as the board wraps around its edges
+       (8 px per cell, scaled without smoothing on high-resolution screens, so the cells stay sharp)
+       --board: chosen by the script below */
+    #loader::before {
+      content: "";
       position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
+      inset: 0;
       z-index: -1;
-      width: min(384px, 90vmin);
-      height: min(384px, 90vmin);
-      border-radius: 0;
+      background: var(--board) center repeat;
+      image-rendering: pixelated;
       opacity: 0.5;
-    }
-
-    /* readable on the bright cells of the icon */
-    #status {
-      color: #ddd;
-      text-shadow: 0 0 4px #000, 0 0 8px #000;
     }
   </style>
 
-  <!-- shared helpers of the WASM pages (copied by configure_wasm_app() from lib/wasm/wasm_utils.js) -->
-  <script src="wasm_utils.js"></script>
+  <!-- the board: of a random game mode, the same on both pages (before the page is drawn: only its image loads) -->
+  <script>
+    const boards = ["background_daily.png", "background_endless.png"]
+    let board = boards[Math.floor(Math.random() * boards.length)]
+    try {
+      board = sessionStorage.board ??= board
+    }
+    catch {
+      // the browser blocks the storage, e.g. in an iframe of a web portal: any board
+    }
+    document.documentElement.style.setProperty("--board", `url("${board}")`)
+  </script>
+
+  <style>
+    /* as wide as the widest button (the badge), the other one stretched to the same width */
+    #landing {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 16px;
+    }
+
+    /* as high as the badge, with its corner radius */
+    #landing a {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 56px;
+      padding: 0 20px;
+      font-size: 18px;
+      color: #ddd;
+      text-decoration: none;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid #888;
+      border-radius: 10px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* the store is not published yet */
+    #landing a:not([href]) {
+      color: #888;
+      border-color: #555;
+    }
+
+    /* the official badge of the store, unchanged (the store guidelines allow no other colors or effects) */
+    #landing a.badge {
+      padding: 0;
+      background: none;
+      border: none;
+    }
+
+    #landing a.badge img {
+      display: block;
+      height: 56px;
+    }
+  </style>
 </head>
 
 <body>
   <div id="loader">
-    <img class="icon" src="icon.png" alt="LifeBytes">
     <h1>LifeBytes</h1>
-    <div class="spinner"></div>
-    <div id="status">Loading...</div>
-    <button id="reload" hidden>Reload</button>
-    <noscript>JavaScript is disabled. Please enable JavaScript to use this application.</noscript>
+    <div id="landing">
+      <a id="getNativeGame"></a>
+      <a id="playInBrowser" href="play.html">Play in browser</a>
+    </div>
   </div>
-  <div id="screen"></div>
 
   <script>
-    // WebGL fixes (and debugging), see the URL parameters at the top of the file
-    WasmUtils.applyWebGLWorkarounds()
+    const appStore = {
+      name: "App Store",
+      url: "",
+      badge: "badge_app_store.svg",
+      badgeText: "Download on the App Store",
+    }
+    const googlePlay = {
+      name: "Google Play",
+      url: "",
+      badge: "badge_google_play.svg",
+      badgeText: "Get it on Google Play",
+    }
+    const store = isIos ? appStore : googlePlay
+    const nativeLink = document.querySelector("#getNativeGame")
+    if(store.url) {
+      const badge = document.createElement("img")
+      badge.src = store.badge
+      badge.alt = store.badgeText
+      nativeLink.append(badge)
+      nativeLink.classList.add("badge")
+      nativeLink.href = store.url
+    }
+    else {
+      nativeLink.textContent = `${store.name}: coming soon` // no badge: it may only link to the store page
+    }
 
-    // the player steers by holding a finger down: no long press menu or gestures of the browser
-    WasmUtils.disableBrowserTouchHandling()
-
-    // after the scripts below are loaded: the entry function is defined by LifeBytes.js
-    window.addEventListener("load", () => WasmUtils.startApp({
-      entryFunction: window["LifeGame_entry"],
-      wasmUrl: "LifeBytes.wasm",
-      wasmSize: 46148131,
-      waitForAppReady: true, // until the game drew its first frames (see Main.qml)
-    }))
+    document.querySelector("#playInBrowser").href = gameUrl
   </script>
-  <script src="LifeBytes.js"></script>
-  <script src="qtloader.js"></script>
-  <!-- copied by felgo_configure_executable(), used for the WebChannel to Felgo (see felgoInitialized in
-       wasm_utils.js) -->
-  <script src="qwebchannel.js"></script>
 </body>
 </html>

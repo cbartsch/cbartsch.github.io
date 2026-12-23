@@ -1,4 +1,4 @@
-/* Styles shared by the HTML pages of WASM apps (see configure_wasm_app() in cmake/CbUtilsWasm.cmake, which copies
+/* Styles shared by the HTML pages of WASM apps (see cb_configure_wasm_app() in cmake/CbUtilsWasm.cmake, which copies
    this file next to the page): the page around the app and the loading screen of WasmUtils.startApp() (wasm_utils.js)
    with the elements #loader (with an optional .icon image and an h1 title), #status, #reload and #screen */
 
