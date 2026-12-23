@@ -5,26 +5,8 @@
       "namespace": "android_app",
       "package_name": "at.cb.GameOfLife",
       "sha256_cert_fingerprints": [
-        "12:3E:72:09:A6:AC:43:14:49:C1:2F:5A:8E:3D:F5:58:91:DE:87:86:F9:15:E3:1F:BC:08:7A:FB:74:43:91:7D"
-      ]
-    }
-  },
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "at.cb.GameOfLife",
-      "sha256_cert_fingerprints": [
-        "AC:47:75:0E:60:5B:CC:25:7D:47:AD:B2:B6:9A:BB:10:58:55:D3:56:01:84:4D:93:14:D5:D2:CF:C4:F5:9B:5C"
-      ]
-    }
-  },
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "at.cb.GameOfLife",
-      "sha256_cert_fingerprints": [
+        "12:3E:72:09:A6:AC:43:14:49:C1:2F:5A:8E:3D:F5:58:91:DE:87:86:F9:15:E3:1F:BC:08:7A:FB:74:43:91:7D",
+        "AC:47:75:0E:60:5B:CC:25:7D:47:AD:B2:B6:9A:BB:10:58:55:D3:56:01:84:4D:93:14:D5:D2:CF:C4:F5:9B:5C",
         "2E:2F:58:E3:51:6C:80:30:A3:AE:C0:7C:87:03:EF:EE:86:9A:1A:9E:CC:60:5D:94:10:8C:B2:9D:5E:DF:06:D3"
       ]
     }

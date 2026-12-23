@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["VB6Z5JQJTD.at.cb.GameOfLife"],
+        "components": [
+          { "/": "/LifeBytes" },
+          { "/": "/LifeBytes/" },
+          { "/": "/LifeBytes/index.html" }
+        ]
+      }
+    ]
+  }
+}

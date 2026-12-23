@@ -4,11 +4,14 @@
   LifeBytes: name of the executable (.js / .wasm files)
   LifeBytes: name of the game (game/CMakeLists.txt)
   LifeGame_entry: Emscripten module factory created by Qt (EXPORT_NAME)
-  46148131: size of the .wasm file in bytes, for the loading progress (0 = unknown)
+  46366839: size of the .wasm file in bytes, for the loading progress (0 = unknown)
+  false, https://apps.apple.com/us/app/enertron/id1347663193, https://play.google.com/store/apps/details?id=at.impossibru.electron: the landing page on phones
+  (CMake option GAME_LANDING_PAGE and the store pages, game/CMakeLists.txt)
 
   URL parameters (see lib/wasm/wasm_utils.js):
   ?webgldebug  log details of failing WebGL draw calls (active shaders, vertex attributes)
   ?nowebglfix  disable the workaround for vertex attributes without buffer (to test the bug)
+  ?landing     show the landing page also on desktop, to test it (with Google Play, ?landing=ios with the App Store)
 -->
 <html lang="en">
 <head>
@@ -49,7 +52,7 @@
   <!-- shared styles of the WASM pages (copied by configure_wasm_app() from lib/wasm/common.css) -->
   <link rel="stylesheet" href="common.css">
 
-  <!-- only the game: the player steers by holding a finger down, the loading screen shows its icon large -->
+  <!-- only the game: the player steers by holding a finger down, the loading screen shows its board -->
   <style>
     /* touch input only goes to the app: holding a finger down to steer is a long press for the browser, which would
        otherwise start its own handling (text selection, context menu, callout / magnifier on iOS, tap highlight)
@@ -62,31 +65,93 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* the icon shows the game on the loading screen, the name stays in the page (e.g. to show it again later) */
+    /* the board shows the game on the loading screen, the name stays in the page (e.g. to show it again later) */
     #loader h1 {
       display: none;
     }
 
-    /* large, square and half transparent, centered behind the spinner and the status (below them in the stacking
-       context of #loader, above its background), at most its own size (384 px) so it stays sharp */
-    #loader .icon {
+    /* a board without the player, half transparent behind the spinner and the status (below them in the stacking
+       context of #loader, above its background): repeats without seams, as the board wraps around its edges
+       (8 px per cell, scaled without smoothing on high-resolution screens, so the cells stay sharp)
+       --board: chosen by the script below */
+    #loader::before {
+      content: "";
       position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
+      inset: 0;
       z-index: -1;
-      width: min(384px, 90vmin);
-      height: min(384px, 90vmin);
-      border-radius: 0;
+      background: var(--board) center repeat;
+      image-rendering: pixelated;
       opacity: 0.5;
     }
 
-    /* readable on the bright cells of the icon */
+    /* readable on the bright cells of the board */
     #status {
       color: #ddd;
       text-shadow: 0 0 4px #000, 0 0 8px #000;
     }
+
+    /* the landing page replaces the loading progress until the player chose to play in the browser */
+    #loader.landing .spinner,
+    #loader.landing #status {
+      display: none;
+    }
+
+    /* as wide as the widest button (the badge), the other one stretched to the same width */
+    #landing {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 16px;
+    }
+
+    #landing[hidden] {
+      display: none;
+    }
+
+    /* as high as the badge, with its corner radius */
+    #landing button {
+      box-sizing: border-box;
+      height: 56px;
+      padding: 0 20px;
+      font-size: 18px;
+      color: #ddd;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid #888;
+      border-radius: 10px;
+    }
+
+    /* the native game runs better than the browser one: the highlighted choice */
+    #landing #getNativeGame {
+      color: #000;
+      background: #ddd;
+      border-color: #ddd;
+    }
+
+    #landing #getNativeGame:disabled {
+      color: #888;
+      background: rgba(0, 0, 0, 0.75);
+      border-color: #555;
+    }
+
+    /* the official badge of the store, unchanged (the store guidelines allow no other colors or effects) */
+    #landing #getNativeGame.badge {
+      padding: 0;
+      background: none;
+      border: none;
+    }
+
+    #landing #getNativeGame.badge img {
+      display: block;
+      height: 56px;
+    }
   </style>
+
+  <!-- the board behind the loading screen: of a random game mode (before the page is drawn: only its image loads) -->
+  <script>
+    const boards = ["background_daily.png", "background_endless.png"]
+    const board = boards[Math.floor(Math.random() * boards.length)]
+    document.documentElement.style.setProperty("--board", `url("${board}")`)
+  </script>
 
   <!-- shared helpers of the WASM pages (copied by configure_wasm_app() from lib/wasm/wasm_utils.js) -->
   <script src="wasm_utils.js"></script>
@@ -94,11 +159,14 @@
 
 <body>
   <div id="loader">
-    <img class="icon" src="icon.png" alt="LifeBytes">
     <h1>LifeBytes</h1>
     <div class="spinner"></div>
     <div id="status">Loading...</div>
     <button id="reload" hidden>Reload</button>
+    <div id="landing" hidden>
+      <button id="getNativeGame">Get the app</button>
+      <button id="playInBrowser">Play in browser</button>
+    </div>
     <noscript>JavaScript is disabled. Please enable JavaScript to use this application.</noscript>
   </div>
   <div id="screen"></div>
@@ -110,11 +178,78 @@
     // the player steers by holding a finger down: no long press menu or gestures of the browser
     WasmUtils.disableBrowserTouchHandling()
 
-    // after the scripts below are loaded: the entry function is defined by LifeBytes.js
-    window.addEventListener("load", () => WasmUtils.startApp({
+    // the landing page (CMake option GAME_LANDING_PAGE): phones choose between the browser and the native game before
+    // the .wasm file loads, resolves once the player chose the browser (right away without the landing page)
+    function choosePlayInBrowser() {
+      const isLandingPageEnabled = false
+      const testStore = new URLSearchParams(window.location.search).get("landing") // null without ?landing
+      const isAndroid = /Android/i.test(navigator.userAgent)
+      // iPadOS Safari reports itself as a Mac, but with touch points
+      const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
+                    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+                    || testStore === "ios"
+      // an empty URL: not published yet, an empty badge: a text button
+      const appStore = {
+        name: "App Store",
+        url: "https://apps.apple.com/us/app/enertron/id1347663193",
+        badge: "badge_app_store.svg",
+        badgeText: "Download on the App Store",
+      }
+      const googlePlay = {
+        name: "Google Play",
+        url: "https://play.google.com/store/apps/details?id=at.impossibru.electron",
+        badge: "badge_google_play.svg",
+        badgeText: "Get it on Google Play",
+      }
+      const store = isIos ? appStore
+                  : isAndroid || testStore !== null ? googlePlay
+                  : null
+      if(!isLandingPageEnabled || !store) {
+        return Promise.resolve()
+      }
+
+      const loader = document.querySelector("#loader")
+      const landing = document.querySelector("#landing")
+      const nativeButton = document.querySelector("#getNativeGame")
+      loader.classList.add("landing")
+      landing.hidden = false
+      nativeButton.disabled = !store.url
+      if(!store.url) {
+        nativeButton.textContent = `${store.name}: coming soon` // no badge: it may only link to the store page
+      }
+      else if(store.badge) {
+        const badge = document.createElement("img")
+        badge.src = store.badge
+        badge.alt = store.badgeText
+        nativeButton.replaceChildren(badge)
+        nativeButton.classList.add("badge")
+      }
+      else {
+        nativeButton.textContent = store.badgeText
+      }
+
+      // pointerup instead of click: the page gets no clicks from taps (see disableBrowserTouchHandling() above)
+      nativeButton.addEventListener("pointerup", () => {
+        if(store.url) {
+          window.location.href = store.url
+        }
+      })
+      return new Promise((resolve) => {
+        document.querySelector("#playInBrowser").addEventListener("pointerup", () => {
+          landing.hidden = true
+          loader.classList.remove("landing")
+          resolve()
+        })
+      })
+    }
+
+    // after the scripts below are loaded (the entry function is defined by LifeBytes.js) and the player chose the
+    // browser
+    const pageLoaded = new Promise((resolve) => window.addEventListener("load", resolve))
+    Promise.all([pageLoaded, choosePlayInBrowser()]).then(() => WasmUtils.startApp({
       entryFunction: window["LifeGame_entry"],
       wasmUrl: "LifeBytes.wasm",
-      wasmSize: 46148131,
+      wasmSize: 46366839,
       waitForAppReady: true, // until the game drew its first frames (see Main.qml)
     }))
   </script>
